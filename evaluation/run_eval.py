@@ -8,7 +8,7 @@ cas difficile, là où la résolution sémantique fera la différence).
 
 Usage :
   GOOGLE_CLOUD_PROJECT=... ./venv/bin/python -m evaluation.run_eval \
-      --models gemini-2.5-flash,gemini-2.5-pro
+      --models gemini-3.8-flash
 """
 from __future__ import annotations
 
@@ -124,7 +124,7 @@ def _fmt_difficulty(results: List[Dict[str, Any]]) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--models", default="gemini-2.5-flash",
+    ap.add_argument("--models", default="gemini-3.8-flash",
                     help="clés modèles séparées par des virgules")
     args = ap.parse_args()
 

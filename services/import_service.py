@@ -2,17 +2,8 @@
 Import service - Extraction d'ordres d'investissement depuis n'importe quel
 document (CSV, capture d'écran, PDF) à l'aide d'un LLM.
 
-Architecture multi-fournisseur :
-- Gemini sur **Vertex AI** (citoyen de première classe) : auth par ADC/IAM
-  (sans clé), génération contrôlée via response_schema Pydantic.
-- Un seul client *compatible OpenAI* (paramétré par base_url + clé) sert
-  OpenAI, Qwen (Alibaba Model Studio), DeepSeek et MiniMax.
-- Claude utilise le SDK Anthropic natif.
-- Les PDF sont rastérisés en images (PyMuPDF) pour fonctionner uniformément
-  sur tous les modèles multimodaux.
-
-Ajouter un modèle = ajouter une entrée dans MODEL_REGISTRY (aucune autre
-modification de code nécessaire pour les fournisseurs compatibles OpenAI).
+Modèle unique : Gemini 3.8 Flash sur **Vertex AI** — auth par ADC/IAM (sans
+clé), génération contrôlée via response_schema Pydantic, PDF ingéré nativement.
 """
 
 import os
@@ -79,7 +70,7 @@ class ImportResult(BaseModel):
 class ModelSpec:
     key: str               # identifiant interne (utilisé par l'UI)
     label: str             # libellé affiché
-    provider: str          # 'anthropic' | 'openai_compatible' | 'vertex'
+    provider: str          # 'vertex'
     model_id: str          # identifiant côté API du fournisseur
     price_in: float        # $ / 1M tokens (indicatif)
     price_out: float       # $ / 1M tokens (indicatif)
@@ -122,101 +113,23 @@ def _vertex_location() -> str:
     )
 
 
-# L'ordre de la liste = ordre d'affichage dans le sélecteur.
+# Modèle unique d'extraction. Surcharge possible via GEMINI_MODEL_ID (nouveau
+# nom de variable : l'ancien GEMINI_FLASH_MODEL_ID pouvait encore pointer vers
+# gemini-2.5-flash, arrêté sur Vertex AI le 20/10/2026).
 MODEL_REGISTRY: List[ModelSpec] = [
     ModelSpec(
-        key="gemini-2.5-flash",
-        label="Gemini 2.5 Flash (Vertex AI) — rapide & économique",
+        key="gemini-3.8-flash",
+        label="Gemini 3.8 Flash (Vertex AI)",
         provider="vertex",
-        model_id=os.environ.get("GEMINI_FLASH_MODEL_ID", "gemini-2.5-flash"),
+        model_id=os.environ.get("GEMINI_MODEL_ID", "gemini-3.8-flash"),
         price_in=0.30, price_out=2.50, multimodal=True, native_pdf=True,
         api_key_env="GOOGLE_CLOUD_PROJECT",   # informatif ; auth réelle = ADC
         note="GCP-natif (auth IAM, sans clé), PDF natif, sortie structurée garantie.",
     ),
-    ModelSpec(
-        key="gemini-2.5-pro",
-        label="Gemini 2.5 Pro (Vertex AI) — précision max",
-        provider="vertex",
-        model_id=os.environ.get("GEMINI_PRO_MODEL_ID", "gemini-2.5-pro"),
-        price_in=1.25, price_out=10.0, multimodal=True, native_pdf=True,
-        api_key_env="GOOGLE_CLOUD_PROJECT",   # informatif ; auth réelle = ADC
-        note="Raisonnement documentaire le plus fin sur PDF/screenshots difficiles.",
-    ),
-    ModelSpec(
-        key="qwen3-vl-plus",
-        label="Qwen3-VL-Plus (Alibaba) — spécialiste documents",
-        provider="openai_compatible",
-        model_id=os.environ.get("QWEN_MODEL_ID", "qwen3-vl-plus"),
-        price_in=0.30, price_out=1.20, multimodal=True,
-        api_key_env="DASHSCOPE_API_KEY",
-        base_url_env="DASHSCOPE_BASE_URL",
-        default_base_url="https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
-        note="Spécialisé extraction documents/OCR, meilleur rapport perf/prix.",
-    ),
-    ModelSpec(
-        key="gpt-5-mini",
-        label="GPT-5 mini (OpenAI)",
-        provider="openai_compatible",
-        model_id=os.environ.get("OPENAI_MODEL_ID", "gpt-5-mini"),
-        price_in=0.25, price_out=2.00, multimodal=True,
-        api_key_env="OPENAI_API_KEY",
-        base_url_env="OPENAI_BASE_URL",
-        default_base_url=None,   # endpoint OpenAI par défaut
-        note="Sortie structurée fiable, peu d'hallucinations.",
-    ),
-    ModelSpec(
-        key="minimax-m3",
-        label="MiniMax M3 — contexte 1M",
-        provider="openai_compatible",
-        model_id=os.environ.get("MINIMAX_MODEL_ID", "MiniMax-M3"),
-        price_in=0.60, price_out=2.30, multimodal=True,
-        api_key_env="MINIMAX_API_KEY",
-        base_url_env="MINIMAX_BASE_URL",
-        default_base_url="https://api.minimax.io/v1",
-        note="Généraliste multimodal, très grand contexte.",
-    ),
-    ModelSpec(
-        key="claude-haiku-4-5",
-        label="Claude Haiku 4.5 (Anthropic)",
-        provider="anthropic",
-        model_id="claude-haiku-4-5",
-        price_in=1.0, price_out=5.0, multimodal=True,
-        api_key_env="ANTHROPIC_API_KEY",
-        note="Rapide, sortie propre.",
-    ),
-    ModelSpec(
-        key="claude-sonnet-4-6",
-        label="Claude Sonnet 4.6 (Anthropic)",
-        provider="anthropic",
-        model_id="claude-sonnet-4-6",
-        price_in=3.0, price_out=15.0, multimodal=True,
-        api_key_env="ANTHROPIC_API_KEY",
-        note="Équilibré perf/prix.",
-    ),
-    ModelSpec(
-        key="claude-opus-4-8",
-        label="Claude Opus 4.8 (Anthropic) — précision max",
-        provider="anthropic",
-        model_id="claude-opus-4-8",
-        price_in=5.0, price_out=25.0, multimodal=True,
-        api_key_env="ANTHROPIC_API_KEY",
-        note="Précision maximale sur screenshots/PDF difficiles.",
-    ),
-    ModelSpec(
-        key="deepseek-v4-flash",
-        label="DeepSeek V4 Flash — texte/CSV uniquement",
-        provider="openai_compatible",
-        model_id=os.environ.get("DEEPSEEK_MODEL_ID", "deepseek-chat"),
-        price_in=0.14, price_out=0.28, multimodal=False,
-        api_key_env="DEEPSEEK_API_KEY",
-        base_url_env="DEEPSEEK_BASE_URL",
-        default_base_url="https://api.deepseek.com/v1",
-        note="Le moins cher, mais ne lit pas les images / PDF scannés.",
-    ),
 ]
 
 _REGISTRY_BY_KEY = {spec.key: spec for spec in MODEL_REGISTRY}
-DEFAULT_MODEL_KEY = os.environ.get("IMPORT_MODEL", "qwen3-vl-plus")
+DEFAULT_MODEL_KEY = MODEL_REGISTRY[0].key
 
 
 class ImportError_(Exception):
@@ -225,9 +138,8 @@ class ImportError_(Exception):
 
 def get_registry_public() -> Dict[str, Any]:
     """Registre exposé au front (sans secrets), avec dispo et défaut."""
-    default_key = DEFAULT_MODEL_KEY if DEFAULT_MODEL_KEY in _REGISTRY_BY_KEY else "qwen3-vl-plus"
     return {
-        "default": default_key,
+        "default": DEFAULT_MODEL_KEY,
         "models": [
             {
                 "key": s.key,
@@ -245,12 +157,9 @@ def get_registry_public() -> Dict[str, Any]:
 
 
 def resolve_model(model_key: Optional[str]) -> ModelSpec:
-    """Résout la clé reçue de l'UI ; repli sur le défaut si inconnue."""
-    if model_key and model_key in _REGISTRY_BY_KEY:
-        return _REGISTRY_BY_KEY[model_key]
-    if DEFAULT_MODEL_KEY in _REGISTRY_BY_KEY:
-        return _REGISTRY_BY_KEY[DEFAULT_MODEL_KEY]
-    return _REGISTRY_BY_KEY["qwen3-vl-plus"]
+    """Résout la clé reçue de l'UI ; repli sur le modèle unique si inconnue
+    (ex. ancienne clé envoyée par un client en cache)."""
+    return _REGISTRY_BY_KEY.get(model_key or "", _REGISTRY_BY_KEY[DEFAULT_MODEL_KEY])
 
 
 # ============================================================================
@@ -325,8 +234,7 @@ def _build_parts(filename: str, content: bytes, mime_type: str, spec: ModelSpec)
     if not spec.multimodal:
         raise ImportError_(
             f"Le modèle « {spec.label} » ne lit pas les images/PDF. "
-            "Choisis un modèle multimodal (Qwen3-VL, GPT-5 mini, MiniMax, Claude) "
-            "ou dépose un fichier CSV/texte."
+            "Dépose un fichier CSV/texte."
         )
 
     if mime in IMAGE_MIME_TYPES:
@@ -388,109 +296,6 @@ USER_INSTRUCTION = "Extrais tous les ordres de ce document."
 # Adaptateurs fournisseurs
 # ============================================================================
 
-def _extract_anthropic(spec: ModelSpec, parts: List[ContentPart]) -> ImportResult:
-    import anthropic
-
-    if not spec.has_credentials():
-        raise ImportError_("Clé ANTHROPIC_API_KEY absente (configure-la dans .env).")
-
-    client = anthropic.Anthropic(api_key=os.environ[spec.api_key_env])
-
-    content_blocks: List[Dict[str, Any]] = []
-    for p in parts:
-        if p.kind == "text":
-            content_blocks.append({"type": "text", "text": p.text})
-        else:
-            content_blocks.append({
-                "type": "image",
-                "source": {"type": "base64", "media_type": p.media_type, "data": p.image_b64},
-            })
-    content_blocks.append({"type": "text", "text": USER_INSTRUCTION})
-
-    try:
-        response = client.messages.parse(
-            model=spec.model_id,
-            max_tokens=8000,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": content_blocks}],
-            output_format=ImportResult,
-        )
-        return response.parsed_output
-    except anthropic.APIStatusError as e:
-        raise ImportError_(f"Erreur Anthropic ({e.status_code}) : {e.message}") from e
-    except anthropic.APIConnectionError as e:
-        raise ImportError_("Connexion à l'API Anthropic impossible.") from e
-
-
-def _extract_openai_compatible(spec: ModelSpec, parts: List[ContentPart]) -> ImportResult:
-    from openai import OpenAI, APIError, APIConnectionError
-
-    if not spec.has_credentials():
-        raise ImportError_(
-            f"Clé {spec.api_key_env} absente pour « {spec.label} » (configure-la dans .env)."
-        )
-
-    client = OpenAI(
-        api_key=os.environ[spec.api_key_env],
-        base_url=spec.resolve_base_url(),
-    )
-
-    user_content: List[Dict[str, Any]] = [{"type": "text", "text": USER_INSTRUCTION}]
-    for p in parts:
-        if p.kind == "text":
-            user_content.append({"type": "text", "text": p.text})
-        else:
-            user_content.append({
-                "type": "image_url",
-                "image_url": {"url": f"data:{p.media_type};base64,{p.image_b64}"},
-            })
-
-    # JSON mode portable : on fournit le schéma dans le prompt et on valide nous-mêmes.
-    schema_hint = json.dumps(ImportResult.model_json_schema(), ensure_ascii=False)
-    system = (
-        SYSTEM_PROMPT
-        + "\n\nRéponds STRICTEMENT en JSON valide respectant ce schéma "
-        f"(clés exactes, pas de texte autour) :\n{schema_hint}"
-    )
-
-    # OpenAI natif (base_url par défaut) attend `max_completion_tokens` pour les
-    # modèles récents (GPT-5…) ; les endpoints compatibles tiers gardent `max_tokens`.
-    token_param = "max_completion_tokens" if spec.default_base_url is None else "max_tokens"
-    request_kwargs: Dict[str, Any] = {
-        "model": spec.model_id,
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user_content},
-        ],
-        token_param: 8000,
-    }
-
-    try:
-        resp = client.chat.completions.create(**request_kwargs)
-    except APIConnectionError as e:
-        raise ImportError_(f"Connexion à l'API ({spec.label}) impossible.") from e
-    except APIError as e:
-        raise ImportError_(f"Erreur API ({spec.label}) : {getattr(e, 'message', str(e))}") from e
-
-    text = (resp.choices[0].message.content or "").strip()
-    try:
-        return ImportResult.model_validate_json(text)
-    except Exception:
-        # Repli : tenter d'isoler le bloc JSON
-        start, end = text.find("{"), text.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            try:
-                return ImportResult.model_validate_json(text[start:end + 1])
-            except Exception as e:
-                raise ImportError_(
-                    f"Le modèle « {spec.label} » n'a pas renvoyé de JSON exploitable."
-                ) from e
-        raise ImportError_(
-            f"Le modèle « {spec.label} » n'a pas renvoyé de JSON exploitable."
-        )
-
-
 def _extract_vertex(spec: ModelSpec, parts: List[ContentPart]) -> ImportResult:
     """Extraction via Gemini sur Vertex AI.
 
@@ -531,7 +336,6 @@ def _extract_vertex(spec: ModelSpec, parts: List[ContentPart]) -> ImportResult:
         system_instruction=SYSTEM_PROMPT,
         response_mime_type="application/json",
         response_schema=ImportResult,
-        temperature=0,            # extraction déterministe
         max_output_tokens=8000,
     )
 
@@ -865,11 +669,7 @@ def _postprocess(result: ImportResult) -> ImportResult:
 def _extract_one(spec: ModelSpec, filename: str, content: bytes, mime_type: str) -> ImportResult:
     """Extraction brute d'un fichier (sans post-traitement)."""
     parts = _build_parts(filename, content, mime_type, spec)
-    if spec.provider == "anthropic":
-        return _extract_anthropic(spec, parts)
-    if spec.provider == "vertex":
-        return _extract_vertex(spec, parts)
-    return _extract_openai_compatible(spec, parts)
+    return _extract_vertex(spec, parts)
 
 
 def parse_orders_from_file(

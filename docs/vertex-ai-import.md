@@ -87,7 +87,7 @@ interchangeables, ce qui permet de **tous les comparer sur le même golden set**
 > cher et ~3× plus rapide**. → On recommande **Flash** par défaut, et on garde Pro
 > en repli pour les documents difficiles signalés par une `confidence` basse.
 
-Reproduire : `./venv/bin/python -m evaluation.run_eval --models gemini-2.5-flash,gemini-2.5-pro`
+Reproduire : `./venv/bin/python -m evaluation.run_eval --models gemini-3.8-flash`
 
 ### 5.2 Résolution ISIN — TF-IDF vs embeddings vs hybrid (10 noms bruités)
 
@@ -132,7 +132,7 @@ gcloud auth application-default set-quota-project suivi-finance-472610
 # 2. Variables (.env local)
 #   GOOGLE_CLOUD_PROJECT=suivi-finance-472610
 #   VERTEX_LOCATION=europe-west1
-#   IMPORT_MODEL=gemini-2.5-flash
+#   GEMINI_MODEL_ID=gemini-3.8-flash   # optionnel (défaut)
 #   ISIN_RESOLVER=hybrid        # tfidf (défaut) | embeddings | hybrid
 
 # 3. Index d'embeddings (si ISIN_RESOLVER != tfidf)
@@ -140,7 +140,7 @@ GOOGLE_CLOUD_PROJECT=suivi-finance-472610 ./venv/bin/python -m scripts.build_isi
 
 # 4. Évaluations
 ./venv/bin/python -m evaluation.build_golden
-GOOGLE_CLOUD_PROJECT=suivi-finance-472610 ./venv/bin/python -m evaluation.run_eval --models gemini-2.5-flash,gemini-2.5-pro
+GOOGLE_CLOUD_PROJECT=suivi-finance-472610 ./venv/bin/python -m evaluation.run_eval --models gemini-3.8-flash
 GOOGLE_CLOUD_PROJECT=suivi-finance-472610 ./venv/bin/python -m evaluation.bench_isin
 
 # Prod (Cloud Run) : autoriser le compte de service, sans clé

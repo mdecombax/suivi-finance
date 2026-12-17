@@ -43,6 +43,11 @@
                 const sel = m.key === reg.default ? ' selected' : '';
                 return `<option value="${m.key}"${sel}>${m.label} (${m.priceIn}/${m.priceOut} $)${dispo}</option>`;
             }).join('');
+            // Modèle unique : pas de choix à proposer, on affiche juste son nom.
+            if (state.models.length === 1) {
+                select.style.display = 'none';
+                document.getElementById('modelNote').dataset.single = state.models[0].label;
+            }
             updateModelNote();
         } catch (e) {
             console.error('Chargement modèles échoué', e);
@@ -59,7 +64,7 @@
         const m = selectedModel();
         const note = document.getElementById('modelNote');
         if (!m) { note.textContent = ''; return; }
-        let txt = m.note || '';
+        let txt = note.dataset.single ? `${note.dataset.single} — ${m.note || ''}` : (m.note || '');
         if (!m.multimodal) txt += ' Limité aux fichiers texte/CSV.';
         if (!m.available) txt += ' ⚠️ Clé API non configurée côté serveur.';
         note.textContent = txt;

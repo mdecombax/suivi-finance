@@ -185,7 +185,7 @@ score, not F1.
 ### 6.1 Model comparison
 
 Golden set: 5 documents (CSV + PDF), 10 orders.
-Reproduce: `python -m evaluation.run_eval --models gemini-2.5-flash,gemini-2.5-pro`
+Reproduce: `python -m evaluation.run_eval --models gemini-3.8-flash`
 
 | Model | F1 | Precision | Recall | ISIN exact | Latency p50 | p95 | Cost / doc |
 |---|---|---|---|---|---|---|---|
@@ -287,7 +287,7 @@ gcloud auth application-default set-quota-project <PROJECT_ID>
 # 2. Environment (.env, local)
 #   GOOGLE_CLOUD_PROJECT=<PROJECT_ID>
 #   VERTEX_LOCATION=europe-west1
-#   IMPORT_MODEL=gemini-2.5-flash
+#   GEMINI_MODEL_ID=gemini-3.8-flash   # optionnel (défaut)
 #   ISIN_RESOLVER=hybrid        # tfidf (default) | embeddings | hybrid
 
 # 3. Build the embeddings index (only if ISIN_RESOLVER != tfidf)
@@ -296,7 +296,7 @@ GOOGLE_CLOUD_PROJECT=<PROJECT_ID> ./venv/bin/python -m scripts.build_isin_embedd
 # 4. Evaluate
 ./venv/bin/python -m evaluation.build_golden
 GOOGLE_CLOUD_PROJECT=<PROJECT_ID> ./venv/bin/python -m evaluation.run_eval \
-    --models gemini-2.5-flash,gemini-2.5-pro
+    --models gemini-3.8-flash
 GOOGLE_CLOUD_PROJECT=<PROJECT_ID> ./venv/bin/python -m evaluation.bench_isin
 
 # Production (Cloud Run): grant the service account, no key
