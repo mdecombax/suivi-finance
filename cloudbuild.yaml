@@ -28,7 +28,9 @@ steps:
       # service Cloud Run (roles/aiplatform.user) — aucun secret à injecter.
       # Cloud Run ne définit pas GOOGLE_CLOUD_PROJECT : on le passe ici
       # (--update-env-vars n'écrase pas les autres variables).
-      - --update-env-vars=GOOGLE_CLOUD_PROJECT=suivi-finance-472610,VERTEX_LOCATION=europe-west1
+      # VERTEX_LOCATION=global : gemini-3.8-flash n'est pas servi en europe-west1
+      # (404). L'endpoint global ne garantit PAS un traitement des données dans l'UE.
+      - --update-env-vars=GOOGLE_CLOUD_PROJECT=suivi-finance-472610,VERTEX_LOCATION=global
 
 images:
   - 'europe-west1-docker.pkg.dev/suivi-finance-472610/suivi-finance/app:$COMMIT_SHA'

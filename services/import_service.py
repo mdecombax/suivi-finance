@@ -109,7 +109,9 @@ def _vertex_location() -> str:
     return (
         os.environ.get("VERTEX_LOCATION")
         or os.environ.get("GOOGLE_CLOUD_LOCATION")
-        or "europe-west1"   # même région que Cloud Run (résidence des données UE)
+        # gemini-3.8-flash n'est pas servi en europe-west1 : endpoint global
+        # (pas de garantie de résidence des données dans l'UE).
+        or "global"
     )
 
 
