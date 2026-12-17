@@ -66,7 +66,9 @@
         if (!m) { note.textContent = ''; return; }
         let txt = note.dataset.single ? `${note.dataset.single} — ${m.note || ''}` : (m.note || '');
         if (!m.multimodal) txt += ' Limité aux fichiers texte/CSV.';
-        if (!m.available) txt += ' ⚠️ Clé API non configurée côté serveur.';
+        if (!m.available) txt += m.provider === 'vertex'
+            ? ' ⚠️ Projet Google Cloud non configuré côté serveur.'
+            : ' ⚠️ Clé API non configurée côté serveur.';
         note.textContent = txt;
     }
 

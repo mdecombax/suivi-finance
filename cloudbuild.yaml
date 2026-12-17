@@ -26,6 +26,9 @@ steps:
       - --project=suivi-finance-472610
       # Import IA : Gemini 3.8 Flash sur Vertex AI, auth par le compte de
       # service Cloud Run (roles/aiplatform.user) — aucun secret à injecter.
+      # Cloud Run ne définit pas GOOGLE_CLOUD_PROJECT : on le passe ici
+      # (--update-env-vars n'écrase pas les autres variables).
+      - --update-env-vars=GOOGLE_CLOUD_PROJECT=suivi-finance-472610,VERTEX_LOCATION=europe-west1
 
 images:
   - 'europe-west1-docker.pkg.dev/suivi-finance-472610/suivi-finance/app:$COMMIT_SHA'
